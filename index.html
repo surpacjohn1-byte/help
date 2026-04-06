@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Пауза</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --text-color: #E0E0E0;
+            --accent: #4CAF50;
+            --danger: #555555;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            /* Запрещаем выделение текста и вызов контекстного меню при долгом нажатии на мобильных */
+            user-select: none;
+            -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            padding: 20px;
+            text-align: center;
+            position: absolute;
+            transition: opacity 0.5s ease;
+        }
+
+        .hidden {
+            opacity: 0;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        /* Экран 1: Кнопка удержания */
+        #hold-screen h1 {
+            font-size: 24px;
+            margin-bottom: 40px;
+            font-weight: 400;
+        }
+
+        .hold-btn {
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            background-color: #2a2a2a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+        }
+
+        .hold-btn span {
+            z-index: 2;
+            font-size: 18px;
+            color: #aaa;
+        }
+
+        /* Анимация заполнения круга */
+        .progress-circle {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            border-radius: 50%;
+            background-color: var(--accent);
+            transform: scale(0);
+            transition: transform 0.1s linear;
+            /* Плавность будет регулироваться JS */
+            z-index: 1;
+            opacity: 0.8;
+        }
+
+        /* Экран 2: Выбор */
+        #choice-screen h2 {
+            font-size: 28px;
+            margin-bottom: 20px;
+            font-weight: 500;
+        }
+
+        .btn-primary {
+            background-color: var(--accent);
+            color: white;
+            border: none;
+            padding: 18px 30px;
+            font-size: 18px;
+            border-radius: 12px;
+            width: 100%;
+            max-width: 300px;
+            margin-bottom: 15px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .btn-secondary {
+            background: none;
+            border: none;
+            color: var(--danger);
+            padding: 15px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+
+        /* Экран 3: Доброе дело */
+        #deed-text {
+            font-size: 22px;
+            line-height: 1.5;
+            margin: 30px 0;
+            padding: 20px;
+            background-color: #1e1e1e;
+            border-radius: 12px;
+            border-left: 4px solid var(--accent);
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="hold-screen" class="screen">
+        <h1 id="hold-instruction">Удерживай 10 секунд</h1>
+        <div class="hold-btn" id="hold-btn">
+            <div class="progress-circle" id="progress"></div>
+            <span>Дыши</span>
+        </div>
+    </div>
+
+    <div id="choice-screen" class="screen hidden">
+        <h2>Это ты или привычка?</h2>
+        <p style="color: #888; margin-bottom: 40px;">Импульс всё ещё здесь, но выбор за тобой.</p>
+
+        <button class="btn-primary" id="btn-do-deed">Сделать доброе дело</button>
+        <button class="btn-secondary" id="btn-relapse">Да, я иду дальше</button>
+    </div>
+
+    <div id="action-screen" class="screen hidden">
+        <h2 style="color: var(--accent);">Твоя задача сейчас:</h2>
+        <div id="deed-text">Загрузка...</div>
+        <button class="btn-primary" id="btn-done">✅ Я сделал это</button>
+    </div>
+
+    <script>
+        // Список персональных добрых дел
+        const deeds = [
+            "Узнай, как прошло дежурство у Влада.",
+            "Позвони родителям: просто спроси, как прошел их день.",
+            "Напиши Мануилу, спроси, как успехи в шахматах.",
+            "Напиши Милану, просто скажи, что ценишь его.",
+            "Отправь смешной мем или старое фото кому-то из парней (Мише, Леше, Руслану, Кириллу, Диме или Славику).",
+            "Отвлекись на 2 минуты и помолись за кого-то из близких, кому сейчас может быть тяжело."
+        ];
+
+        // Элементы
+        const holdBtn = document.getElementById('hold-btn');
+        const progressCircle = document.getElementById('progress');
+        const holdInstruction = document.getElementById('hold-instruction');
+
+        const holdScreen = document.getElementById('hold-screen');
+        const choiceScreen = document.getElementById('choice-screen');
+        const actionScreen = document.getElementById('action-screen');
+
+        const btnDoDeed = document.getElementById('btn-do-deed');
+        const btnRelapse = document.getElementById('btn-relapse');
+        const btnDone = document.getElementById('btn-done');
+        const deedText = document.getElementById('deed-text');
+
+        // Настройки таймера
+        const holdTimeRequired = 10000; // 10 секунд
+        let holdTimer;
+        let startTime;
+        let animationFrame;
+
+        // Функция обновления круга
+        function updateProgress() {
+            const elapsedTime = Date.now() - startTime;
+            const percentage = Math.min(elapsedTime / holdTimeRequired, 1);
+
+            progressCircle.style.transform = `scale(${percentage})`;
+
+            if (percentage < 1) {
+                animationFrame = requestAnimationFrame(updateProgress);
+            } else {
+                completeHold();
+            }
+        }
+
+        function startHold(e) {
+            e.preventDefault(); // Предотвращаем скролл и контекстное меню
+            holdInstruction.innerText = "Продолжай держать...";
+            startTime = Date.now();
+
+            // Легкая вибрация при старте (работает на мобильных)
+            if (navigator.vibrate) navigator.vibrate(50);
+
+            animationFrame = requestAnimationFrame(updateProgress);
+        }
+
+        function stopHold(e) {
+            e.preventDefault();
+            cancelAnimationFrame(animationFrame);
+
+            // Если не додержал
+            if (Date.now() - startTime < holdTimeRequired) {
+                progressCircle.style.transform = 'scale(0)';
+                holdInstruction.innerText = "Удерживай 10 секунд";
+            }
+        }
+
+        function completeHold() {
+            if (navigator.vibrate) navigator.vibrate([100, 50, 100]); // Двойная вибрация об успехе
+            holdScreen.classList.add('hidden');
+            choiceScreen.classList.remove('hidden');
+        }
+
+        // Слушатели для мыши и тач-экранов
+        holdBtn.addEventListener('mousedown', startHold);
+        holdBtn.addEventListener('touchstart', startHold);
+
+        window.addEventListener('mouseup', stopHold);
+        window.addEventListener('touchend', stopHold);
+
+        // Логика кнопок
+        btnDoDeed.addEventListener('click', () => {
+            const randomDeed = deeds[Math.floor(Math.random() * deeds.length)];
+            deedText.innerText = randomDeed;
+
+            choiceScreen.classList.add('hidden');
+            actionScreen.classList.remove('hidden');
+        });
+
+        btnRelapse.addEventListener('click', () => {
+            document.body.innerHTML = '<h2 style="color: #555; text-align: center; padding: 20px;">Береги себя. Приходи завтра.</h2>';
+            // В реальном приложении здесь окно просто закрывается
+        });
+
+        btnDone.addEventListener('click', () => {
+            document.body.innerHTML = '<h2 style="color: #4CAF50; text-align: center; padding: 20px;">Красавчик. Ты разорвал петлю.<br>Сердце чистое.</h2>';
+        });
+    </script>
+</body>
+
+</html>
